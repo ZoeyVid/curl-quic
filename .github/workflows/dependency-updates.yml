@@ -38,21 +38,20 @@ jobs:
           - name: zstd
             arg: ZSTD
             repo: facebook/zstd
-            filter: ^v\?[0-9.]\+$
+            filter: ^v?[0-9.]+$
           - name: brotli
             arg: BROTLI
             repo: google/brotli
           - name: zlibng
             arg: ZLIBNG
             repo: zlib-ng/zlib-ng
-            filter: ^[0-9.]\+$
+            filter: ^[0-9.]+$
           - name: cares
             arg: CARES
             repo: c-ares/c-ares
           - name: libpsl
             arg: LIBPSL
             repo: rockdaboot/libpsl
-            filter: ^[0-9.]\+$
           - name: curl
             arg: CURL
             repo: curl/curl
@@ -62,17 +61,15 @@ jobs:
       - name: update ${{ matrix.name }} version
         id: update
         run: |
+          OLD="$(sed -n 's|^ARG ${{ matrix.arg }}_VERSION=\(.*\) #.*|\1|p' Dockerfile)"
+          git init -q /tmp/tags
+          git -C /tmp/tags fetch -q --depth=1 --filter=tree:0 --tags https://github.com/${{ matrix.repo }} "$OLD"
           VERSION="$(
-          git ls-remote --tags --refs https://github.com/${{ matrix.repo }} ${{ matrix.pattern }} \
-              | cut -d/ -f3 \
-              | grep "${{ matrix.filter || '.' }}" \
-              | sed 's|rc|~&|I' \
-              | sort -V \
-              | sed 's|~||' \
-              | tail -1
+          git -C /tmp/tags -c versionsort.suffix=rc -c versionsort.suffix=RC for-each-ref --sort=v:refname --format='%(creatordate:unix) %(refname:short)' refs/tags/${{ matrix.pattern }} \
+              | awk -v old="$(git -C /tmp/tags log -1 --format=%ct "$OLD")" -v filter="${{ matrix.filter }}" '$1 >= old && $2 ~ filter {v = $2} END {print v}'
           )"
           SHA="$(git ls-remote https://github.com/${{ matrix.repo }} "$VERSION" "$VERSION^{}" | tail -1 | cut -f1)"
-          echo "compare=https://github.com/${{ matrix.repo }}/compare/$(sed -n 's|^ARG ${{ matrix.arg }}_VERSION=\(.*\) #.*|\1|p' Dockerfile)...$SHA" >> $GITHUB_OUTPUT
+          echo "compare=https://github.com/${{ matrix.repo }}/compare/$OLD...$SHA" >> $GITHUB_OUTPUT
           sed -i "s|ARG ${{ matrix.arg }}_VERSION=.*|ARG ${{ matrix.arg }}_VERSION=$SHA # $VERSION|" Dockerfile
           echo "version=$VERSION" >> $GITHUB_OUTPUT
       - uses: peter-evans/create-pull-request@v8.1.3
