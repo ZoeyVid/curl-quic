@@ -65,7 +65,7 @@ jobs:
           git init -q /tmp/tags
           git -C /tmp/tags fetch -q --depth=1 --filter=tree:0 --tags https://github.com/${{ matrix.repo }} "$OLD"
           VERSION="$(
-          git -C /tmp/tags -c versionsort.suffix=rc -c versionsort.suffix=RC for-each-ref --sort=v:refname --format='%(creatordate:unix) %(refname:short)' refs/tags/${{ matrix.pattern }} \
+              git -C /tmp/tags -c versionsort.suffix=rc -c versionsort.suffix=RC for-each-ref --sort=v:refname --format='%(creatordate:unix) %(refname:short)' refs/tags/${{ matrix.pattern }} \
               | awk -v old="$(git -C /tmp/tags log -1 --format=%ct "$OLD")" -v filter="${{ matrix.filter }}" '$1 >= old && $2 ~ filter {v = $2} END {print v}'
           )"
           SHA="$(git ls-remote https://github.com/${{ matrix.repo }} "$VERSION" "$VERSION^{}" | tail -1 | cut -f1)"
@@ -101,18 +101,15 @@ jobs:
       - name: update ${{ matrix.name }} version
         id: update
         run: |
+          OLD="$(sed -n 's|^ARG ${{ matrix.arg }}_VERSION=||p' Dockerfile)"
+          git init -q /tmp/tags
+          git -C /tmp/tags fetch -q --depth=1 --filter=tree:0 --tags ${{ matrix.repo }}
           VERSION="$(
-          git ls-remote --tags --refs ${{ matrix.repo }} ${{ matrix.pattern }} \
-              | cut -d/ -f3 \
-              | grep "^v[0-9.]\+$" \
-              | sed 's|rc|~&|I' \
-              | sort -V \
-              | sed 's|~||' \
-              | tail -1 \
-              | sed 's|^v||'
+              git -C /tmp/tags for-each-ref --sort=v:refname --format='%(creatordate:unix) %(refname:short)' refs/tags \
+              | awk -v old="$(git -C /tmp/tags for-each-ref --format='%(creatordate:unix)' refs/tags/v"$OLD")" '$1 >= old && $2 ~ /^v?[0-9.]+$/ {v = $2} END {sub(/^v/, "", v); print v}'
           )"
           curl -sSfL "$(echo "${{ matrix.tarball }}" | sed "s|@VERSION@|$VERSION|")" -o source.tar.gz
-          echo "compare=${{ matrix.repo }}: $(sed -n 's|^ARG ${{ matrix.arg }}_VERSION=||p' Dockerfile) -> $VERSION" >> $GITHUB_OUTPUT
+          echo "compare=${{ matrix.repo }}: $OLD -> $VERSION" >> $GITHUB_OUTPUT
           sed -i "s|^ARG ${{ matrix.arg }}_VERSION=.*|ARG ${{ matrix.arg }}_VERSION=$VERSION|" Dockerfile
           sed -i "s|^ARG ${{ matrix.arg }}_SHA256=.*|ARG ${{ matrix.arg }}_SHA256=$(sha256sum source.tar.gz | cut -d" " -f1)|" Dockerfile
           rm source.tar.gz
