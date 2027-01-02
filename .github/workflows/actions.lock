@@ -5,7 +5,7 @@ version: 'v0.0.3'
 workflows:
     '.github/workflows/dependency-updates.yml':
         - 'actions/checkout@v7.0.1'
-        - 'peter-evans/create-pull-request@v8.1.6'
+        - 'peter-evans/create-pull-request@v8.1.7'
     '.github/workflows/docker.yml':
         - 'actions/checkout@v7.0.1'
         - 'actions/upload-artifact@v7.0.2'
@@ -58,8 +58,8 @@ dependencies:
         commit: 'sha1-00b27aa7cb85167568cb48a3838b75f4265f2bca'
         owner_id: 15093472
         repo_id: 174679242
-    'peter-evans/create-pull-request@v8.1.6':
-        ref: 'v8.1.6'
-        commit: 'sha1-9f65713476493cc4f5e5936bffc153e912e103d6'
+    'peter-evans/create-pull-request@v8.1.7':
+        ref: 'v8.1.7'
+        commit: 'sha1-ed93a59139395e0bda6bede05b747788823fdab4'
         owner_id: 18365890
         repo_id: 197176365
